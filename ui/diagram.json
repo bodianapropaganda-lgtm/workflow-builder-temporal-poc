@@ -1,0 +1,355 @@
+{
+  "edges": [
+    {
+      "id": "xy-edge__e75df700-1b0b-4d1d-9d60-3eee8386bf80source-52855896-4a05-43a5-b4fe-6bf0e4e3bdb4target",
+      "data": {
+        "layoutPoints": [],
+        "routerPointsFromAvoidNodes": []
+      },
+      "type": "labelEdge",
+      "source": "e75df700-1b0b-4d1d-9d60-3eee8386bf80",
+      "target": "52855896-4a05-43a5-b4fe-6bf0e4e3bdb4",
+      "selected": false,
+      "sourceHandle": "source",
+      "targetHandle": "target"
+    },
+    {
+      "id": "xy-edge__52855896-4a05-43a5-b4fe-6bf0e4e3bdb4source-c235ea8e-d4b0-4357-b13c-171d5d1e0e34target",
+      "data": {
+        "layoutPoints": [],
+        "routerPointsFromAvoidNodes": []
+      },
+      "type": "labelEdge",
+      "source": "52855896-4a05-43a5-b4fe-6bf0e4e3bdb4",
+      "target": "c235ea8e-d4b0-4357-b13c-171d5d1e0e34",
+      "selected": false,
+      "sourceHandle": "source",
+      "targetHandle": "target"
+    },
+    {
+      "id": "xy-edge__c235ea8e-d4b0-4357-b13c-171d5d1e0e34source-0cdf2ea9-ec18-4944-a7dc-5d0ab8850733target",
+      "data": {
+        "layoutPoints": [],
+        "routerPointsFromAvoidNodes": []
+      },
+      "type": "labelEdge",
+      "source": "c235ea8e-d4b0-4357-b13c-171d5d1e0e34",
+      "target": "0cdf2ea9-ec18-4944-a7dc-5d0ab8850733",
+      "selected": false,
+      "sourceHandle": "source",
+      "targetHandle": "target"
+    },
+    {
+      "id": "xy-edge__0cdf2ea9-ec18-4944-a7dc-5d0ab8850733source-433838b8-a687-42a9-a5b8-0b9bf8b7ca81target",
+      "data": {
+        "layoutPoints": [],
+        "routerPointsFromAvoidNodes": []
+      },
+      "type": "labelEdge",
+      "source": "0cdf2ea9-ec18-4944-a7dc-5d0ab8850733",
+      "target": "433838b8-a687-42a9-a5b8-0b9bf8b7ca81",
+      "selected": false,
+      "sourceHandle": "source",
+      "targetHandle": "target"
+    },
+    {
+      "id": "xy-edge__433838b8-a687-42a9-a5b8-0b9bf8b7ca81source:inner:be23b221-ec2e-4a84-9bd8-888c79499a80-e161215d-1f49-4416-a3c1-2bff10e5e9d4target",
+      "data": {
+        "layoutPoints": [],
+        "routerPointsFromAvoidNodes": []
+      },
+      "type": "labelEdge",
+      "source": "433838b8-a687-42a9-a5b8-0b9bf8b7ca81",
+      "target": "e161215d-1f49-4416-a3c1-2bff10e5e9d4",
+      "zIndex": 1001,
+      "selected": false,
+      "sourceHandle": "source:inner:be23b221-ec2e-4a84-9bd8-888c79499a80",
+      "targetHandle": "target"
+    },
+    {
+      "id": "xy-edge__433838b8-a687-42a9-a5b8-0b9bf8b7ca81source:inner:8da6d0ef-2db8-469d-b64f-51e6f8450d3c-e7bf8c0d-d361-446b-954a-da079a8a43f8target",
+      "data": {
+        "layoutPoints": [],
+        "routerPointsFromAvoidNodes": []
+      },
+      "type": "labelEdge",
+      "source": "433838b8-a687-42a9-a5b8-0b9bf8b7ca81",
+      "target": "e7bf8c0d-d361-446b-954a-da079a8a43f8",
+      "zIndex": 1001,
+      "selected": false,
+      "sourceHandle": "source:inner:8da6d0ef-2db8-469d-b64f-51e6f8450d3c",
+      "targetHandle": "target"
+    },
+    {
+      "id": "xy-edge__433838b8-a687-42a9-a5b8-0b9bf8b7ca81source:inner:85f4b5ba-4744-4f9f-a29a-ac61d3b84688-bfb8fe97-e5b2-48cb-a43e-1c562d08afaatarget",
+      "data": {
+        "layoutPoints": [],
+        "routerPointsFromAvoidNodes": []
+      },
+      "type": "labelEdge",
+      "source": "433838b8-a687-42a9-a5b8-0b9bf8b7ca81",
+      "target": "bfb8fe97-e5b2-48cb-a43e-1c562d08afaa",
+      "zIndex": 1001,
+      "selected": false,
+      "sourceHandle": "source:inner:85f4b5ba-4744-4f9f-a29a-ac61d3b84688",
+      "targetHandle": "target"
+    },
+    {
+      "id": "xy-edge__433838b8-a687-42a9-a5b8-0b9bf8b7ca81source:inner:380a2c61-91f2-4406-87ee-9e36ba6f5e22-7db58ca6-879f-409f-acce-7d02f4fb6680target",
+      "data": {
+        "layoutPoints": [],
+        "routerPointsFromAvoidNodes": []
+      },
+      "type": "labelEdge",
+      "source": "433838b8-a687-42a9-a5b8-0b9bf8b7ca81",
+      "target": "7db58ca6-879f-409f-acce-7d02f4fb6680",
+      "zIndex": 1001,
+      "selected": false,
+      "sourceHandle": "source:inner:380a2c61-91f2-4406-87ee-9e36ba6f5e22",
+      "targetHandle": "target"
+    },
+    {
+      "id": "xy-edge__e161215d-1f49-4416-a3c1-2bff10e5e9d4source-0cdf2ea9-ec18-4944-a7dc-5d0ab8850733target",
+      "data": {
+        "layoutPoints": [],
+        "routerPointsFromAvoidNodes": []
+      },
+      "type": "labelEdge",
+      "source": "e161215d-1f49-4416-a3c1-2bff10e5e9d4",
+      "target": "0cdf2ea9-ec18-4944-a7dc-5d0ab8850733",
+      "selected": false,
+      "sourceHandle": "source",
+      "targetHandle": "target"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "e75df700-1b0b-4d1d-9d60-3eee8386bf80",
+      "data": {
+        "icon": "Lightning",
+        "type": "ai-studio/trigger",
+        "segments": [],
+        "properties": {
+          "label": "Получить ставку",
+          "errors": [],
+          "description": "Start the workflow",
+          "inputPrompt": "DEMO-OK"
+        },
+        "isStartNode": true
+      },
+      "type": "start-node",
+      "position": {
+        "x": -612,
+        "y": 540
+      },
+      "selected": false
+    },
+    {
+      "id": "52855896-4a05-43a5-b4fe-6bf0e4e3bdb4",
+      "data": {
+        "icon": "Lightning",
+        "type": "fx/validate",
+        "segments": [],
+        "properties": {
+          "rate": "15.25",
+          "label": "Проверить ставку",
+          "errors": [],
+          "rateIndex": "DEMO-3M",
+          "fixingDate": "2026-12-22",
+          "description": "Индекс, дата и ставка"
+        }
+      },
+      "type": "node",
+      "position": {
+        "x": -288,
+        "y": 540
+      },
+      "selected": false
+    },
+    {
+      "id": "c235ea8e-d4b0-4357-b13c-171d5d1e0e34",
+      "data": {
+        "icon": "Lightning",
+        "type": "fx/fanout",
+        "segments": [],
+        "properties": {
+          "label": "Запустить сделки",
+          "description": "Две задачи FIXING_TRADE"
+        }
+      },
+      "type": "node",
+      "position": {
+        "x": 36,
+        "y": 540
+      },
+      "selected": false
+    },
+    {
+      "id": "0cdf2ea9-ec18-4944-a7dc-5d0ab8850733",
+      "data": {
+        "icon": "Lightning",
+        "type": "fx/once",
+        "segments": [],
+        "properties": {
+          "label": "Статусы сделок",
+          "errors": [],
+          "description": "Один запрос childrenStatus",
+          "maxIterations": "12"
+        }
+      },
+      "type": "node",
+      "position": {
+        "x": 378,
+        "y": 540
+      },
+      "selected": false
+    },
+    {
+      "id": "433838b8-a687-42a9-a5b8-0b9bf8b7ca81",
+      "data": {
+        "icon": "ArrowsSplit",
+        "type": "ai-studio/decision",
+        "segments": [],
+        "properties": {
+          "label": "Проверить итог",
+          "errors": [],
+          "description": "Route by condition",
+          "decisionBranches": [
+            {
+              "id": "f8c93861-cbbd-4066-b099-37f55945629c",
+              "label": "Ещё в работе",
+              "conditions": [
+                {
+                  "x": "{{nodes.0cdf2ea9-ec18-4944-a7dc-5d0ab8850733.route}}",
+                  "y": "WAIT",
+                  "logicalOperator": "AND",
+                  "comparisonOperator": "isEqual"
+                }
+              ],
+              "sourceHandle": "source:inner:be23b221-ec2e-4a84-9bd8-888c79499a80"
+            },
+            {
+              "id": "395f7f92-d981-4c72-8ba5-c77282ffe218",
+              "label": "Есть ошибки",
+              "conditions": [
+                {
+                  "x": "{{nodes.0cdf2ea9-ec18-4944-a7dc-5d0ab8850733.route}}",
+                  "y": "FAILED",
+                  "logicalOperator": "AND",
+                  "comparisonOperator": "isEqual"
+                }
+              ],
+              "sourceHandle": "source:inner:8da6d0ef-2db8-469d-b64f-51e6f8450d3c"
+            },
+            {
+              "id": "cf6b1ba5-8948-40e3-b693-2751499a634b",
+              "label": "Все завершены",
+              "conditions": [
+                {
+                  "x": "{{nodes.0cdf2ea9-ec18-4944-a7dc-5d0ab8850733.route}}",
+                  "y": "COMPLETED",
+                  "logicalOperator": "AND",
+                  "comparisonOperator": "isEqual"
+                }
+              ],
+              "sourceHandle": "source:inner:85f4b5ba-4744-4f9f-a29a-ac61d3b84688"
+            },
+            {
+              "id": "69f052dd-6774-428c-acd4-d198596bdf4b",
+              "label": "Лимит ожидания",
+              "conditions": [
+                {
+                  "x": "{{nodes.0cdf2ea9-ec18-4944-a7dc-5d0ab8850733.route}}",
+                  "y": "TIMEOUT",
+                  "logicalOperator": "AND",
+                  "comparisonOperator": "isEqual"
+                }
+              ],
+              "sourceHandle": "source:inner:380a2c61-91f2-4406-87ee-9e36ba6f5e22"
+            }
+          ]
+        }
+      },
+      "type": "decision-node",
+      "position": {
+        "x": 738,
+        "y": 540
+      },
+      "selected": false
+    },
+    {
+      "id": "e161215d-1f49-4416-a3c1-2bff10e5e9d4",
+      "data": {
+        "icon": "Hourglass",
+        "type": "ai-studio/delay",
+        "segments": [],
+        "properties": {
+          "after": "250ms",
+          "label": "Delay",
+          "errors": [],
+          "description": "The run waits for a period, then continues"
+        }
+      },
+      "type": "node",
+      "position": {
+        "x": 522,
+        "y": 198
+      },
+      "selected": false
+    },
+    {
+      "id": "e7bf8c0d-d361-446b-954a-da079a8a43f8",
+      "data": {
+        "icon": "Lightning",
+        "type": "fx/fail",
+        "segments": [],
+        "properties": {
+          "label": "Ошибка сделок",
+          "description": "finalizeRoot · FAILED"
+        }
+      },
+      "type": "node",
+      "position": {
+        "x": 1152,
+        "y": 396
+      },
+      "selected": false
+    },
+    {
+      "id": "bfb8fe97-e5b2-48cb-a43e-1c562d08afaa",
+      "data": {
+        "icon": "Lightning",
+        "type": "fx/done",
+        "segments": [],
+        "properties": {
+          "label": "Закрыть успешно",
+          "description": "finalizeRoot · COMPLETED"
+        }
+      },
+      "type": "node",
+      "position": {
+        "x": 1152,
+        "y": 684
+      },
+      "selected": false
+    },
+    {
+      "id": "7db58ca6-879f-409f-acce-7d02f4fb6680",
+      "data": {
+        "icon": "Lightning",
+        "type": "fx/timeout",
+        "segments": [],
+        "properties": {
+          "label": "Лимит ожидания",
+          "description": "Передать на проверку · TIMEOUT"
+        }
+      },
+      "type": "node",
+      "position": {
+        "x": 1152,
+        "y": 972
+      },
+      "selected": false
+    }
+  ]
+}

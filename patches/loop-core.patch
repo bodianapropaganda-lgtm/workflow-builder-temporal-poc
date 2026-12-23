@@ -1,0 +1,451 @@
+diff --git a/apps/ai-studio/src/components/execution/log-panel.tsx b/apps/ai-studio/src/components/execution/log-panel.tsx
+index d574d64..6e22d14 100644
+--- a/apps/ai-studio/src/components/execution/log-panel.tsx
++++ b/apps/ai-studio/src/components/execution/log-panel.tsx
+@@ -61,6 +61,8 @@ function formatTime(isoTimestamp: string) {
+ function eventMessage(event: ExecutionEvent, state: DiagramState): string {
+   const { message } = EVENT_LOOK[event.type];
+   switch (event.type) {
++    case 'node_started':
++      return event.payload?.iteration ? `Итерация ${event.payload.iteration} · ${message}` : message;
+     case 'node_skipped': {
+       return `${message} — ${SKIP_REASON_LABEL[event.payload.reason]}`;
+     }
+diff --git a/packages/execution-core/src/execution-context.ts b/packages/execution-core/src/execution-context.ts
+index 6fac30a..516f00a 100644
+--- a/packages/execution-core/src/execution-context.ts
++++ b/packages/execution-core/src/execution-context.ts
+@@ -1,4 +1,5 @@
+ export type ExecutionContext = {
++  readonly loop?: { iteration: number; limit: number };
+   readonly workflowId: string;
+   readonly executionId: string;
+   readonly triggerPayload: Record<string, unknown>;
+diff --git a/packages/execution-core/src/graph-runner.test.ts b/packages/execution-core/src/graph-runner.test.ts
+index d3d763e..01548cd 100644
+--- a/packages/execution-core/src/graph-runner.test.ts
++++ b/packages/execution-core/src/graph-runner.test.ts
+@@ -769,10 +769,11 @@ describe('runGraph — replay safety (sandbox-safe)', () => {
+     expect(consoleSpies.error).not.toHaveBeenCalled();
+   }
+ 
+-  it('takes four ports and no logger — adding `logger?` would silently break replay', () => {
+-    // Type-level pin: optionals don't bump `Function.prototype.length`, so only the tuple
+-    // shape catches a logger slipped in as a 5th param or in place of the versioning port.
+-    expectTypeOf<Parameters<typeof runGraph>['length']>().toEqualTypeOf<3 | 4>();
++  it('takes four ports and optional loop types, never a logger', () => {
++    expectTypeOf<Parameters<typeof runGraph>['length']>().toEqualTypeOf<3 | 4 | 5>();
++    expectTypeOf<Parameters<typeof runGraph>[4]>().toEqualTypeOf<
++      { read: string; decision: string; delay: string } | undefined
++    >();
+     expectTypeOf<Parameters<typeof runGraph>[3]>().toEqualTypeOf<VersioningPort | undefined>();
+     expectTypeOf<keyof VersioningPort>().toEqualTypeOf<'isPatched'>();
+   });
+diff --git a/packages/execution-core/src/graph-runner.ts b/packages/execution-core/src/graph-runner.ts
+index 330a117..94cbbd6 100644
+--- a/packages/execution-core/src/graph-runner.ts
++++ b/packages/execution-core/src/graph-runner.ts
+@@ -29,6 +29,7 @@ import type { WorkflowExecutionInput } from './ports/workflow-engine.port';
+ import { withRedactedPayloads } from './redact';
+ import { resolveStartNode } from './resolve-start-node';
+ import { runGraphInWaves } from './wave-runner';
++import { planLoop, type LoopTypes } from './poll-loop';
+ 
+ // How the run ended. Returned rather than thrown so `runGraph` stays engine-agnostic:
+ // each engine adapter decides how an outcome maps onto its own vocabulary (the
+@@ -64,6 +65,7 @@ export async function runGraph<TNode extends BaseNode>(
+   runner: ActivityRunnerPort<TNode>,
+   rawEvents: EventEmitterPort,
+   versioning: VersioningPort = LATEST_CODE,
++  loopTypes?: LoopTypes,
+ ): Promise<RunGraphOutcome> {
+   // Asked once, before the first command: a run recorded without the event scheduler finishes on the runner it began on.
+   if (!versioning.isPatched('wb-event-scheduler')) {
+@@ -75,10 +77,14 @@ export async function runGraph<TNode extends BaseNode>(
+   // secrets must never reach it in the first place.
+   const events = withRedactedPayloads(rawEvents);
+ 
+-  const adjacency = buildAdjacencyMap(input.definition.nodes, input.definition.edges);
+-  const inDegree = computeInDegrees(input.definition.nodes, input.definition.edges);
+-
+   await events.emitEvent(input.executionId, 'execution_started', { workflowId: input.workflowId });
++  const loop = loopTypes && planLoop(input.definition, loopTypes);
++  if (loop && 'error' in loop) return failExecution(input.executionId, events, { message: loop.error });
++  // Only the final decision is propagated to the outer scheduler.
++  const edges = loop ? input.definition.edges.filter(e => e !== loop.back) : input.definition.edges;
++  const adjacency = buildAdjacencyMap(input.definition.nodes, edges);
++  const inDegree = computeInDegrees(input.definition.nodes, edges);
++  let iteration = 1;
+   const entry = resolveStartNode(input.definition.nodes, inDegree);
+   if ('error' in entry) {
+     return await failExecution(input.executionId, events, { message: entry.error });
+@@ -101,12 +107,18 @@ export async function runGraph<TNode extends BaseNode>(
+     livePruneKind: new Map(),
+   };
+ 
+-  const ancestorsOf = ancestorLookup(input.definition.nodes, input.definition.edges);
++  const ancestorsOf = ancestorLookup(input.definition.nodes, edges);
+   const outputs = new Map<string, unknown>();
+   const deadEndOf = new Map<string, DeadEnd>();
+   const outcomeOf = new Map<string, ExecutionOutcomeRecord>();
+   let fatal: { message: string; code?: string } | undefined;
+   const shared: StepShared = { parked: { count: 0 }, yielding: [], failing: () => fatal !== undefined };
++  const stopWaiting = () => {
++    // A wait whose adapter answers false already took its resolution: it finishes like a running step.
++    for (const wait of shared.yielding.splice(0)) {
++      if (wait.entry.abandon?.() !== false) wait.stop();
++    }
++  };
+ 
+   const contextFor = (node: TNode): ExecutionContext => {
+     const nodeOutputs: Record<string, unknown> = {};
+@@ -117,6 +129,8 @@ export async function runGraph<TNode extends BaseNode>(
+       workflowId: input.workflowId,
+       executionId: input.executionId,
+       triggerPayload: input.triggerPayload,
++      ...(loop && [loop.read, loop.decision, loop.delay].includes(node)
++        ? { loop: { iteration, limit: loop.limit } } : {}),
+       nodeOutputs,
+       variables: input.variables,
+       global: input.global,
+@@ -162,10 +176,7 @@ export async function runGraph<TNode extends BaseNode>(
+       // Never reached is a different state from deliberately skipped.
+       if (result.abort === true || policy === 'fail') {
+         fatal = { message: result.message, code: result.code };
+-        // A wait whose adapter answers false already took its resolution: it finishes like a running step.
+-        for (const wait of shared.yielding.splice(0)) {
+-          if (wait.entry.abandon?.() !== false) wait.stop();
+-        }
++        stopWaiting();
+         continue;
+       }
+       // 'continue' and 'errorRoute' absorb the error into nodeOutputs so downstream
+@@ -182,13 +193,27 @@ export async function runGraph<TNode extends BaseNode>(
+     } else {
+       outputs.set(result.node.id, result.output);
+       state.status.set(result.node.id, 'completed');
+-      const deadEnd = propagate(result.node.id, result.nextPort, true, state, newlyReady, skipped);
+-      const declared = declaredOutcome(result.outcome);
+-      // A declared result makes an unrouted port a deliberate end, so no dead end is recorded.
+-      if (declared) {
+-        outcomeOf.set(result.node.id, { ...declared, nodeId: result.node.id });
+-      } else if (deadEnd) {
+-        deadEndOf.set(result.node.id, deadEnd);
++      if (loop && result.node === loop.read) {
++        newlyReady.push(loop.decision);
++      } else if (loop && result.node === loop.decision && result.nextPort === loop.repeat) {
++        if (iteration >= loop.limit) {
++          fatal = { code: 'loop_limit', message: 'Лимит цикла исчерпан. Настройте выход по TIMEOUT' };
++          stopWaiting();
++        } else {
++          newlyReady.push(loop.delay);
++        }
++      } else if (loop && result.node === loop.delay) {
++        iteration++;
++        newlyReady.push(loop.read);
++      } else {
++        const deadEnd = propagate(result.node.id, result.nextPort, true, state, newlyReady, skipped);
++        const declared = declaredOutcome(result.outcome);
++        // A declared result makes an unrouted port a deliberate end, so no dead end is recorded.
++        if (declared) {
++          outcomeOf.set(result.node.id, { ...declared, nodeId: result.node.id });
++        } else if (deadEnd) {
++          deadEndOf.set(result.node.id, deadEnd);
++        }
+       }
+     }
+ 
+@@ -391,7 +416,8 @@ async function runNode<TNode extends BaseNode>(
+ ): Promise<NodeRunResult<TNode>> {
+   try {
+     const visibleNodeIds = Object.keys(context.nodeOutputs);
+-    await events.emitEvent(executionId, 'node_started', { config: node.config, visibleNodeIds }, node.id);
++    const visit = context.loop ? { iteration: context.loop.iteration } : {};
++    await events.emitEvent(executionId, 'node_started', { config: node.config, visibleNodeIds, ...visit }, node.id);
+     const executed = await runner.executeNode(node, context);
+     let result: CompletedNodeExecution;
+     if (executed.waiting) {
+@@ -408,7 +434,9 @@ async function runNode<TNode extends BaseNode>(
+       }
+       if (shared.failing()) return { node, stopped: true };
+       const resolved = await parkUntilResolved(
+-        runner.awaitResolution.bind(runner),
++        // Timer-only waits get distinct internal keys. External updates still use real node ids.
++        (id, deadline) => runner.awaitResolution!(
++          context.loop ? `@loop/${context.loop.iteration}/${id}` : id, deadline),
+         node.id,
+         executed,
+         events,
+diff --git a/packages/execution-core/src/poll-loop.test.ts b/packages/execution-core/src/poll-loop.test.ts
+new file mode 100644
+index 0000000..ff291ce
+--- /dev/null
++++ b/packages/execution-core/src/poll-loop.test.ts
+@@ -0,0 +1,94 @@
++import { describe, expect, it } from 'vitest';
++import type { BaseNode, WorkflowEdgeDefinition } from '@workflow-builder/types/workflow-execution/execution-model';
++import { runGraph } from './graph-runner';
++import { reconstructNodeInputs, type NodeInputEventSource } from './reconstruct-node-inputs';
++import type { ActivityRunnerPort } from './ports/activity-runner.port';
++
++const types = { read: 'read', delay: 'delay', decision: 'decision' };
++function graph(limit = 4) {
++  const nodes: BaseNode[] = ['start','fanout','read','decision','delay','done','failed','timeout']
++    .map(id => ({ id, type: id, config: {} }));
++  nodes[0]!.role = 'start';
++  nodes[2]!.config = { maxIterations: limit };
++  nodes[4]!.config = { after: '250ms' };
++  const edges: WorkflowEdgeDefinition[] = [];
++  function connect(sourceNodeId: string, targetNodeId: string, sourceHandle?: string) {
++    edges.push({ id: String(edges.length), sourceNodeId, targetNodeId, ...(sourceHandle && { sourceHandle }) });
++  }
++  connect('start','fanout');
++  connect('fanout','read');
++  connect('read','decision');
++  connect('decision','delay','wait');
++  connect('delay','read');
++  for (const id of ['done','failed','timeout']) connect('decision',id,id);
++  const input = {
++    executionId: 'exec', workflowId: 'wf', triggerPayload: {}, variables: {}, global: {},
++    definition: { workflowId: 'wf', nodes, edges },
++  };
++  return { input, nodes, connect };
++}
++async function run(g: ReturnType<typeof graph>, routes: string[]) {
++  const calls: string[] = [], keys: string[] = [];
++  const events: NodeInputEventSource[] = [];
++  const runner: ActivityRunnerPort<BaseNode> = {
++    async executeNode(node, ctx) {
++      calls.push(node.id);
++      if (node.id === 'read') return {output: { pass: ctx.loop!.iteration }};
++      if (node.id === 'decision') {
++        const { pass } = ctx.nodeOutputs.read as { pass: number };
++        return { output: pass, nextPort: routes[pass - 1] ?? 'wait' };
++      }
++      if (node.id === 'delay') return {waiting: true, deadline: {afterMs: 250, onExpiry: {output: 'ok'}}};
++      return {output: node.id};
++    },
++    awaitResolution(id, deadline) {
++      keys.push(id);
++      return {resolution: Promise.resolve(deadline!.onExpiry)};
++    },
++  };
++  const result = await runGraph(g.input, runner, {
++    async emitEvent(_,type,payload,nodeId) { events.push({ type, payload, ...(nodeId && { nodeId }) }); },
++    async updateStatus() {},
++  }, undefined, types);
++  return { result, calls, keys, events };
++}
++
++describe('bounded polling', () => {
++  it('executes a fresh visit, never replays fanout and reconstructs historical inputs', async () => {
++    const { result, calls, keys, events } = await run(graph(), ['wait','wait','done']);
++    expect(result.status).toBe('completed');
++    expect(calls).toEqual(['start','fanout','read','decision','delay','read','decision','delay','read','decision','done']);
++    expect(new Set(keys).size).toBe(2);
++    expect(reconstructNodeInputs(events,'decision',2)?.nodeOutputs.read).toEqual({pass: 2});
++    expect(reconstructNodeInputs(events,'done')?.nodeOutputs.read).toEqual({pass: 3});
++    expect(events.some(e => e.nodeId === 'delay' && e.type === 'node_skipped')).toBe(false);
++  });
++  it.each(['done','failed','timeout'])('preserves %s at the boundary without a trailing timer', async exit => {
++    const {calls,keys} = await run(graph(2),['wait',exit]);
++    expect(calls.at(-1)).toBe(exit);
++    expect(keys).toHaveLength(1);
++  });
++  it('bounds a permanently true condition', async () => {
++    const {result,keys} = await run(graph(100),[]);
++    expect(result).toMatchObject({status:'failed',error:{code:'loop_limit'}});
++    expect(keys).toHaveLength(99);
++  });
++  it.each([0,101,-1,1.5,NaN])('rejects invalid limit %s before fanout', async limit => {
++    expect((await run(graph(limit),[])).calls).toEqual([]);
++  });
++  it('rejects a non-scalar limit before fanout', async () => {
++    const g = graph();
++    g.nodes[2]!.config = { maxIterations: [1] };
++    expect((await run(g,[])).calls).toEqual([]);
++  });
++  it.each(['human','fanout','nested','parallel','no timer'])('rejects %s before work', async kind => {
++    const g = graph();
++    if (kind === 'human' || kind === 'fanout') g.nodes[2]!.type = kind;
++    if (kind === 'nested') g.connect('failed','fanout');
++    if (kind === 'parallel') g.connect('read','done');
++    if (kind === 'no timer') g.nodes[4]!.config = {after:'0s'};
++    const {result,calls} = await run(g,[]);
++    expect(result.status).toBe('failed');
++    expect(calls).toEqual([]);
++  });
++});
+diff --git a/packages/execution-core/src/poll-loop.ts b/packages/execution-core/src/poll-loop.ts
+new file mode 100644
+index 0000000..9b72114
+--- /dev/null
++++ b/packages/execution-core/src/poll-loop.ts
+@@ -0,0 +1,70 @@
++import type { BaseNode, WorkflowDefinition, WorkflowEdgeDefinition } from '@workflow-builder/types/workflow-execution/execution-model';
++import { parseDuration } from './duration';
++
++// Supplied by trusted worker code. A diagram cannot opt a write operation into the loop.
++export type LoopTypes = { read: string; decision: string; delay: string };
++
++export type PollLoop<N extends BaseNode> = {
++  read: N;
++  decision: N;
++  delay: N;
++  repeat: string;
++  back: WorkflowEdgeDefinition;
++  limit: number;
++};
++
++// Kahn's algorithm checks the whole graph, including unreachable components.
++function acyclic(nodes: BaseNode[], edges: WorkflowEdgeDefinition[]): boolean {
++  const count = new Map(nodes.map(n => [n.id, 0]));
++  const next = new Map(nodes.map(n => [n.id, [] as string[]]));
++  if (count.size !== nodes.length) return false;
++  for (const e of edges) {
++    if (!next.has(e.sourceNodeId) || !count.has(e.targetNodeId)) return false;
++    next.get(e.sourceNodeId)!.push(e.targetNodeId);
++    count.set(e.targetNodeId, count.get(e.targetNodeId)! + 1);
++  }
++  const ready = nodes.filter(n => !count.get(n.id)).map(n => n.id);
++  for (let i = 0; i < ready.length; i++) {
++    for (const id of next.get(ready[i]!)!) {
++      const remaining = count.get(id)! - 1;
++      count.set(id, remaining);
++      if (!remaining) ready.push(id);
++    }
++  }
++  return ready.length === nodes.length;
++}
++
++export function planLoop<N extends BaseNode>({ nodes, edges }: WorkflowDefinition<N>, types: LoopTypes):
++  PollLoop<N> | { error: string } | undefined {
++  if (acyclic(nodes, edges)) return undefined;
++  const invalid = { error: 'Разрешён один цикл чтение → условие → таймер → чтение с одним входом и отдельным выходом' };
++  const lookup = new Map(nodes.map(n => [n.id, n]));
++  const incoming = (n: N) => edges.filter(e => e.targetNodeId === n.id);
++  const outgoing = (n: N) => edges.filter(e => e.sourceNodeId === n.id);
++  for (const back of edges) {
++    const delay = lookup.get(back.sourceNodeId);
++    const read = lookup.get(back.targetNodeId);
++    if (delay?.type !== types.delay || read?.type !== types.read) continue;
++    const link = outgoing(read)[0];
++    const decision = link && lookup.get(link.targetNodeId);
++    if (decision?.type !== types.decision) continue;
++    const branches = outgoing(decision);
++    const repeat = branches.find(e => e.targetNodeId === delay.id)?.sourceHandle;
++    if (!repeat) continue;
++    if (back.sourceHandle === 'errorRoute' || link.sourceHandle === 'errorRoute') return invalid;
++    if (incoming(read).length !== 2 || outgoing(read).length !== 1 || incoming(decision).length !== 1 ||
++        incoming(delay).length !== 1 || outgoing(delay).length !== 1 || branches.length < 2 ||
++        branches.some(e => !e.sourceHandle || e.sourceHandle === 'errorRoute') ||
++        new Set(branches.map(e => e.sourceHandle)).size !== branches.length ||
++        [read, decision, delay].some(n => n.role || n.decisionRequest || (n.errorPolicy && n.errorPolicy !== 'fail')) ||
++        nodes.some(n => n.id.startsWith('@loop/')) || !acyclic(nodes, edges.filter(e => e !== back))) return invalid;
++    const raw = (read.config as { maxIterations?: unknown } | null)?.maxIterations;
++    const limit = raw === undefined || raw === '' ? 12 :
++      typeof raw === 'number' || typeof raw === 'string' ? Number(raw) : NaN;
++    if (!Number.isInteger(limit) || limit < 1 || limit > 100) return { error: 'Лимит цикла должен быть от 1 до 100' };
++    const after = (delay.config as { after?: unknown } | null)?.after;
++    if (typeof after !== 'string' || (parseDuration(after) ?? 0) <= 0) return { error: 'Укажите положительную паузу цикла' };
++    return { read, decision, delay, repeat, back, limit };
++  }
++  return invalid;
++}
+diff --git a/packages/execution-core/src/reconstruct-node-inputs.ts b/packages/execution-core/src/reconstruct-node-inputs.ts
+index 59dd14f..2a0640b 100644
+--- a/packages/execution-core/src/reconstruct-node-inputs.ts
++++ b/packages/execution-core/src/reconstruct-node-inputs.ts
+@@ -19,7 +19,7 @@ export type ReconstructedNodeInputs = {
+ 
+ // Rebuilds what a node was given at start from the execution's event history.
+ // `node_started` records `{ config, visibleNodeIds }`; every visible output is
+-// recorded exactly once at a lower sequence — as `node_completed.output`, or as
++// taken from the last preceding completion for this visit — as `node_completed.output`, or as
+ // `node_failed.error` for a failure absorbed by errorPolicy 'continue'/'errorRoute'
+ // (the runner stores absorbed errors in `nodeOutputs` as `{ error }`, the same shape
+ // the event carries). Returns undefined when the node has no recorded payload
+@@ -27,22 +27,24 @@ export type ReconstructedNodeInputs = {
+ export function reconstructNodeInputs(
+   events: readonly NodeInputEventSource[],
+   nodeId: string,
++  iteration?: number,
+ ): ReconstructedNodeInputs | undefined {
+-  const started = events.find((event) => event.type === 'node_started' && event.nodeId === nodeId);
++  const recent = [...events].reverse();
++  const index = recent.findIndex(event => event.type === 'node_started' && event.nodeId === nodeId &&
++    (iteration === undefined || (event.payload as NodeStartedPayload | undefined)?.iteration === iteration));
++  const started = recent[index];
+   const payload = started?.payload as NodeStartedPayload | undefined;
+   if (!payload || !Array.isArray(payload.visibleNodeIds)) return undefined;
+ 
+   const nodeOutputs: Record<string, unknown> = {};
+-  for (const visibleId of payload.visibleNodeIds) {
+-    const completed = events.find((event) => event.type === 'node_completed' && event.nodeId === visibleId);
+-    if (completed) {
+-      nodeOutputs[visibleId] = (completed.payload as NodeCompletedPayload).output;
+-      continue;
+-    }
+-    const failed = events.find((event) => event.type === 'node_failed' && event.nodeId === visibleId);
+-    if (failed) {
+-      nodeOutputs[visibleId] = { error: (failed.payload as ExecutionErrorPayload).error };
+-    }
++  const needed = new Set(payload.visibleNodeIds);
++  for (const event of recent.slice(index + 1)) {
++    if (!event.nodeId || !needed.has(event.nodeId)) continue;
++    if (event.type === 'node_completed') nodeOutputs[event.nodeId] = (event.payload as NodeCompletedPayload).output;
++    else if (event.type === 'node_failed') nodeOutputs[event.nodeId] = { error: (event.payload as ExecutionErrorPayload).error };
++    else continue;
++    needed.delete(event.nodeId);
++    if (!needed.size) break;
+   }
+   return { config: payload.config, nodeOutputs };
+ }
+diff --git a/packages/temporal/src/workflow/run-workflow.ts b/packages/temporal/src/workflow/run-workflow.ts
+index d7fda34..4623192 100644
+--- a/packages/temporal/src/workflow/run-workflow.ts
++++ b/packages/temporal/src/workflow/run-workflow.ts
+@@ -59,6 +59,7 @@ export const changeNodeDeadlineUpdate: ReturnType<
+ > = defineUpdate(CHANGE_NODE_DEADLINE_UPDATE_NAME);
+ 
+ export type RunWorkflowOptions = {
++  pollingLoop?: { read: string; decision: string; delay: string };
+   nodeActivityProfiles?: NodeActivityProfiles;
+ };
+ 
+@@ -165,7 +166,8 @@ export function createRunWorkflow(options: RunWorkflowOptions = {}) {
+       })();
+     }
+ 
+-    return runGraphWith(runner, events, input);
++    const loop = options.pollingLoop && patched('wb-poll-loop-v1') ? options.pollingLoop : undefined;
++    return runGraphWith(runner, events, input, loop);
+   };
+ }
+ 
+@@ -176,11 +178,12 @@ async function runGraphWith(
+   runner: ActivityRunnerPort<BaseNode>,
+   events: EventEmitterPort,
+   input: WorkflowExecutionInput<BaseNode>,
++  loop?: RunWorkflowOptions['pollingLoop'],
+ ): Promise<void> {
+   let outcome: RunGraphOutcome;
+ 
+   try {
+-    outcome = await runGraph(input, runner, events, { isPatched: patched });
++    outcome = await runGraph(input, runner, events, { isPatched: patched }, loop);
+   } catch (error) {
+     if (isCancellation(error)) {
+       // Root scope is cancelled — shield cleanup so these activities aren't
+diff --git a/packages/types/src/workflow-execution/execution-events.ts b/packages/types/src/workflow-execution/execution-events.ts
+index 1df96d0..1cf2e83 100644
+--- a/packages/types/src/workflow-execution/execution-events.ts
++++ b/packages/types/src/workflow-execution/execution-events.ts
+@@ -65,6 +65,7 @@ export type BranchesJoinedPayload = {
+ };
+ 
+ export type NodeStartedPayload = {
++  iteration?: number;
+   config: unknown;
+   // Ids of the nodes whose outputs were visible when this node started.
+   visibleNodeIds: string[];

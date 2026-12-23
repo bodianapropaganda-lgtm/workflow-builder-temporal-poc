@@ -1,0 +1,199 @@
+{
+  "workflowId": "a9576052-d730-447a-89c4-cca01f100609",
+  "nodes": [
+    {
+      "id": "e75df700-1b0b-4d1d-9d60-3eee8386bf80",
+      "type": "ai-studio/trigger",
+      "config": {
+        "errors": [],
+        "description": "Start the workflow",
+        "inputPrompt": "DEMO-OK"
+      },
+      "label": "Получить ставку",
+      "role": "start"
+    },
+    {
+      "id": "52855896-4a05-43a5-b4fe-6bf0e4e3bdb4",
+      "type": "fx/validate",
+      "config": {
+        "rate": "15.25",
+        "errors": [],
+        "rateIndex": "DEMO-3M",
+        "fixingDate": "2026-12-22",
+        "description": "Индекс, дата и ставка"
+      },
+      "label": "Проверить ставку"
+    },
+    {
+      "id": "c235ea8e-d4b0-4357-b13c-171d5d1e0e34",
+      "type": "fx/fanout",
+      "config": {
+        "description": "Две задачи FIXING_TRADE"
+      },
+      "label": "Запустить сделки"
+    },
+    {
+      "id": "0cdf2ea9-ec18-4944-a7dc-5d0ab8850733",
+      "type": "fx/once",
+      "config": {
+        "errors": [],
+        "description": "Один запрос childrenStatus",
+        "maxIterations": "12"
+      },
+      "label": "Статусы сделок"
+    },
+    {
+      "id": "433838b8-a687-42a9-a5b8-0b9bf8b7ca81",
+      "type": "ai-studio/decision",
+      "config": {
+        "errors": [],
+        "description": "Route by condition",
+        "decisionBranches": [
+          {
+            "id": "f8c93861-cbbd-4066-b099-37f55945629c",
+            "label": "Ещё в работе",
+            "conditions": [
+              {
+                "x": "{{nodes.0cdf2ea9-ec18-4944-a7dc-5d0ab8850733.route}}",
+                "y": "WAIT",
+                "logicalOperator": "AND",
+                "comparisonOperator": "isEqual"
+              }
+            ],
+            "sourceHandle": "source:inner:be23b221-ec2e-4a84-9bd8-888c79499a80"
+          },
+          {
+            "id": "395f7f92-d981-4c72-8ba5-c77282ffe218",
+            "label": "Есть ошибки",
+            "conditions": [
+              {
+                "x": "{{nodes.0cdf2ea9-ec18-4944-a7dc-5d0ab8850733.route}}",
+                "y": "FAILED",
+                "logicalOperator": "AND",
+                "comparisonOperator": "isEqual"
+              }
+            ],
+            "sourceHandle": "source:inner:8da6d0ef-2db8-469d-b64f-51e6f8450d3c"
+          },
+          {
+            "id": "cf6b1ba5-8948-40e3-b693-2751499a634b",
+            "label": "Все завершены",
+            "conditions": [
+              {
+                "x": "{{nodes.0cdf2ea9-ec18-4944-a7dc-5d0ab8850733.route}}",
+                "y": "COMPLETED",
+                "logicalOperator": "AND",
+                "comparisonOperator": "isEqual"
+              }
+            ],
+            "sourceHandle": "source:inner:85f4b5ba-4744-4f9f-a29a-ac61d3b84688"
+          },
+          {
+            "id": "69f052dd-6774-428c-acd4-d198596bdf4b",
+            "label": "Лимит ожидания",
+            "conditions": [
+              {
+                "x": "{{nodes.0cdf2ea9-ec18-4944-a7dc-5d0ab8850733.route}}",
+                "y": "TIMEOUT",
+                "logicalOperator": "AND",
+                "comparisonOperator": "isEqual"
+              }
+            ],
+            "sourceHandle": "source:inner:380a2c61-91f2-4406-87ee-9e36ba6f5e22"
+          }
+        ]
+      },
+      "label": "Проверить итог"
+    },
+    {
+      "id": "e161215d-1f49-4416-a3c1-2bff10e5e9d4",
+      "type": "ai-studio/delay",
+      "config": {
+        "after": "250ms",
+        "errors": [],
+        "description": "The run waits for a period, then continues"
+      },
+      "label": "Delay"
+    },
+    {
+      "id": "e7bf8c0d-d361-446b-954a-da079a8a43f8",
+      "type": "fx/fail",
+      "config": {
+        "description": "finalizeRoot · FAILED"
+      },
+      "label": "Ошибка сделок"
+    },
+    {
+      "id": "bfb8fe97-e5b2-48cb-a43e-1c562d08afaa",
+      "type": "fx/done",
+      "config": {
+        "description": "finalizeRoot · COMPLETED"
+      },
+      "label": "Закрыть успешно"
+    },
+    {
+      "id": "7db58ca6-879f-409f-acce-7d02f4fb6680",
+      "type": "fx/timeout",
+      "config": {
+        "description": "Передать на проверку · TIMEOUT"
+      },
+      "label": "Лимит ожидания"
+    }
+  ],
+  "edges": [
+    {
+      "id": "xy-edge__e75df700-1b0b-4d1d-9d60-3eee8386bf80source-52855896-4a05-43a5-b4fe-6bf0e4e3bdb4target",
+      "sourceNodeId": "e75df700-1b0b-4d1d-9d60-3eee8386bf80",
+      "targetNodeId": "52855896-4a05-43a5-b4fe-6bf0e4e3bdb4",
+      "sourceHandle": "source"
+    },
+    {
+      "id": "xy-edge__52855896-4a05-43a5-b4fe-6bf0e4e3bdb4source-c235ea8e-d4b0-4357-b13c-171d5d1e0e34target",
+      "sourceNodeId": "52855896-4a05-43a5-b4fe-6bf0e4e3bdb4",
+      "targetNodeId": "c235ea8e-d4b0-4357-b13c-171d5d1e0e34",
+      "sourceHandle": "source"
+    },
+    {
+      "id": "xy-edge__c235ea8e-d4b0-4357-b13c-171d5d1e0e34source-0cdf2ea9-ec18-4944-a7dc-5d0ab8850733target",
+      "sourceNodeId": "c235ea8e-d4b0-4357-b13c-171d5d1e0e34",
+      "targetNodeId": "0cdf2ea9-ec18-4944-a7dc-5d0ab8850733",
+      "sourceHandle": "source"
+    },
+    {
+      "id": "xy-edge__0cdf2ea9-ec18-4944-a7dc-5d0ab8850733source-433838b8-a687-42a9-a5b8-0b9bf8b7ca81target",
+      "sourceNodeId": "0cdf2ea9-ec18-4944-a7dc-5d0ab8850733",
+      "targetNodeId": "433838b8-a687-42a9-a5b8-0b9bf8b7ca81",
+      "sourceHandle": "source"
+    },
+    {
+      "id": "xy-edge__433838b8-a687-42a9-a5b8-0b9bf8b7ca81source:inner:be23b221-ec2e-4a84-9bd8-888c79499a80-e161215d-1f49-4416-a3c1-2bff10e5e9d4target",
+      "sourceNodeId": "433838b8-a687-42a9-a5b8-0b9bf8b7ca81",
+      "targetNodeId": "e161215d-1f49-4416-a3c1-2bff10e5e9d4",
+      "sourceHandle": "source:inner:be23b221-ec2e-4a84-9bd8-888c79499a80"
+    },
+    {
+      "id": "xy-edge__433838b8-a687-42a9-a5b8-0b9bf8b7ca81source:inner:8da6d0ef-2db8-469d-b64f-51e6f8450d3c-e7bf8c0d-d361-446b-954a-da079a8a43f8target",
+      "sourceNodeId": "433838b8-a687-42a9-a5b8-0b9bf8b7ca81",
+      "targetNodeId": "e7bf8c0d-d361-446b-954a-da079a8a43f8",
+      "sourceHandle": "source:inner:8da6d0ef-2db8-469d-b64f-51e6f8450d3c"
+    },
+    {
+      "id": "xy-edge__433838b8-a687-42a9-a5b8-0b9bf8b7ca81source:inner:85f4b5ba-4744-4f9f-a29a-ac61d3b84688-bfb8fe97-e5b2-48cb-a43e-1c562d08afaatarget",
+      "sourceNodeId": "433838b8-a687-42a9-a5b8-0b9bf8b7ca81",
+      "targetNodeId": "bfb8fe97-e5b2-48cb-a43e-1c562d08afaa",
+      "sourceHandle": "source:inner:85f4b5ba-4744-4f9f-a29a-ac61d3b84688"
+    },
+    {
+      "id": "xy-edge__433838b8-a687-42a9-a5b8-0b9bf8b7ca81source:inner:380a2c61-91f2-4406-87ee-9e36ba6f5e22-7db58ca6-879f-409f-acce-7d02f4fb6680target",
+      "sourceNodeId": "433838b8-a687-42a9-a5b8-0b9bf8b7ca81",
+      "targetNodeId": "7db58ca6-879f-409f-acce-7d02f4fb6680",
+      "sourceHandle": "source:inner:380a2c61-91f2-4406-87ee-9e36ba6f5e22"
+    },
+    {
+      "id": "xy-edge__e161215d-1f49-4416-a3c1-2bff10e5e9d4source-0cdf2ea9-ec18-4944-a7dc-5d0ab8850733target",
+      "sourceNodeId": "e161215d-1f49-4416-a3c1-2bff10e5e9d4",
+      "targetNodeId": "0cdf2ea9-ec18-4944-a7dc-5d0ab8850733",
+      "sourceHandle": "source"
+    }
+  ]
+}
