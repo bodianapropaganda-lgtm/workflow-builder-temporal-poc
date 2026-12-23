@@ -1,0 +1,15 @@
+/community/
+/interop/lib/
+/interop/*.class
+/interop/ids.txt
+/interop/*.jsonl
+/interop/*.json
+!/interop/definition.json
+/interop/*.log
+/interop/target/
+/ui/local*.json
+.env
+.env.*
+node_modules/
+*.log
+.DS_Store
